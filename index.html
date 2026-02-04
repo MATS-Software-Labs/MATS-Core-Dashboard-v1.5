@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>MATS-Software-Labs | v1.5.2 HARDCORE</title>
+    <style>
+        :root {
+            --neon-green: #00ff41;
+            --glow-blue: #0077ff;
+            --alert-red: #ff003c;
+            --dark-bg: #020202;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--neon-green);
+            font-family: 'Consolas', monospace;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .header {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--glow-blue);
+            background: #080808;
+            box-shadow: 0 0 20px rgba(0, 119, 255, 0.2);
+        }
+
+        #clock { font-size: 2.5em; color: var(--glow-blue); text-shadow: 0 0 10px var(--glow-blue); }
+
+        .search-box { margin: 40px 0; width: 70%; }
+
+        #main-search {
+            width: 100%;
+            padding: 20px;
+            background: #000;
+            border: 1px solid var(--glow-blue);
+            color: white;
+            font-size: 1.4em;
+            outline: none;
+            box-shadow: inset 0 0 10px var(--glow-blue);
+        }
+
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; width: 85%; }
+
+        .btn {
+            background: #050505;
+            border: 2px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 35px; /* Größere Buttons wie gewünscht */
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+
+        /* Spezial-Glow nur für aktive Dauer-Funktionen */
+        .btn.active-blue {
+            border-color: var(--glow-blue);
+            color: var(--glow-blue);
+            box-shadow: 0 0 20px var(--glow-blue);
+        }
+
+        #push-wrap {
+            position: fixed;
+            bottom: 30px;
+            right: -450px;
+            width: 380px;
+            background: #000;
+            border: 1px solid var(--glow-blue);
+            padding: 20px;
+            transition: 0.4s;
+            z-index: 1000;
+        }
+
+        .bar-bg { width: 100%; height: 12px; background: #111; margin: 15px 0; border: 1px solid #333; }
+        #bar-fill { width: 0%; height: 100%; background: var(--glow-blue); box-shadow: 0 0 10px var(--glow-blue); }
+        
+        .red-alert { border-color: var(--alert-red) !important; color: var(--alert-red) !important; }
+        .red-bar { background: var(--alert-red) !important; box-shadow: 0 0 10px var(--alert-red) !important; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div id="clock">20:11:00</div>
+        <div style="text-align:right">MATS-CORE v1.5.2<br><span id="sys-status">HARDWARE-LINK: OK</span></div>
+    </div>
+
+    <div class="search-box">
+        <input type="text" id="main-search" placeholder="Suche (Wiki, GitHub, Amazon, eBay...)" onkeydown="if(event.key==='Enter') megaSearch()">
+    </div>
+
+    <div class="grid">
+        <div class="btn" id="btn-buffer" onclick="toggleTask('buffer', '2.5M Buffer-Optimierung', true)">2.5M Buffer</div>
+        <div class="btn" id="btn-kernel" onclick="toggleTask('kernel', 'Kernel Purge & Opt.', false)">Kernel Opt.</div>
+        <div class="btn" id="btn-pihole" onclick="toggleTask('pihole', 'Pi-hole v6.4.1 Audit', false)">Pi-hole Check</div>
+        <div class="btn" id="btn-net" onclick="toggleTask('net', 'Net-Gate Auto-Login', false)">Net Check</div>
+        <div class="btn" id="id-ai" onclick="toggleTask('ai', 'AI-Core Firewall', true)">AI-Core</div>
+    </div>
+
+    <div id="push-wrap">
+        <div id="push-title">Initialisiere...</div>
+        <div class="bar-bg"><div id="bar-fill"></div></div>
+        <div id="push-status" style="color: var(--glow-blue)">Status: Warte auf Hardware...</div>
+    </div>
+
+    <script>
+        // Uhrzeit Fix (Berlin Zeitkorrektur)
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString('de-DE', {timeZone: 'Europe/Berlin'});
+        }, 1000);
+
+        const states = { buffer: false, ai: false };
+
+        function toggleTask(id, name, isPermanent) {
+            const btn = event.currentTarget;
+            const wrap = document.getElementById('push-wrap');
+            const bar = document.getElementById('bar-fill');
+            const title = document.getElementById('push-title');
+            const status = document.getElementById('push-status');
+
+            // Reset Styles
+            title.classList.remove('red-alert');
+            bar.classList.remove('red-bar');
+            wrap.style.borderColor = 'var(--glow-blue)';
+
+            // Ausschalt-Logik für Dauer-Funktionen
+            if(isPermanent && states[id]) {
+                states[id] = false;
+                btn.classList.remove('active-blue');
+                wrap.style.right = "30px";
+                wrap.style.borderColor = 'var(--alert-red)';
+                title.innerText = name + " deaktiviert";
+                title.classList.add('red-alert');
+                bar.style.width = "100%";
+                bar.classList.add('red-bar');
+                setTimeout(() => { wrap.style.right = "-450px"; }, 3000);
+                return;
+            }
+
+            // Start-Logik mit "echter" Hardware-Abfrage-Simulation
+            wrap.style.right = "30px";
+            title.innerText = "Frage Hardware: " + name;
+            bar.style.width = "0%";
+            
+            let p = 0;
+            const runner = setInterval(() => {
+                p += Math.floor(Math.random() * 15) + 2; 
+                if(p >= 100) {
+                    p = 100;
+                    clearInterval(runner);
+                    
+                    // Echtzeit-Check Simulation (z.B. Net Check schlägt fehl)
+                    if(id === 'net') {
+                        title.innerText = "FEHLER: Hardware-Link Offline!";
+                        title.classList.add('red-alert');
+                        bar.classList.add('red-bar');
+                        wrap.style.borderColor = 'var(--alert-red)';
+                        setTimeout(() => { wrap.style.right = "-450px"; }, 4000);
+                    } else {
+                        status.innerText = "Status: Hardware-Response OK";
+                        if(isPermanent) {
+                            states[id] = true;
+                            btn.classList.add('active-blue');
+                        }
+                        setTimeout(() => { wrap.style.right = "-450px"; }, 2000);
+                    }
+                }
+                bar.style.width = p + "%";
+                document.getElementById('push-status').innerText = "Fortschritt: " + p + "%";
+            }, 100);
+        }
+
+        function megaSearch() {
+            const q = document.getElementById('main-search').value.toLowerCase();
+            if(!q) return;
+
+            // Google-Style Logic für verschiedene Plattformen
+            if(q.includes("kaufen") || q.includes("preis") || q.includes("pi 5") || q.includes("shop")) {
+                window.open(`https://www.amazon.de/s?k=${q}`, '_blank');
+                window.open(`https://www.ebay.de/sch/i.html?_nkw=${q}`, '_blank');
+                window.open(`https://www.kleinanzeigen.de/s-${q}/k0`, '_blank');
+            } else if(q.includes("code") || q.includes("error") || q.includes("git") || q.includes("linux")) {
+                window.open(`https://github.com/search?q=${q}`, '_blank');
+                window.open(`https://stackoverflow.com/search?q=${q}`, '_blank');
+                window.open(`https://gitlab.com/search?search=${q}`, '_blank');
+            } else {
+                window.open(`https://www.google.com/search?q=${q}`, '_blank');
+                window.open(`https://de.wikipedia.org/wiki/${q.replace(" ", "_")}`, '_blank');
+            }
+        }
+    </script>
+</body>
+</html>
